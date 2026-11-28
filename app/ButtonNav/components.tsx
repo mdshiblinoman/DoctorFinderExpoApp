@@ -7,47 +7,58 @@ import { Text, TouchableOpacity, View } from "react-native";
 
 const navItems = [
   { label: "Home", icon: "home", route: "/Home/(tabs)/home" },
-  { label: "Department", icon: "medical", route: "/Department/department" },
-  { label: "Hospital", icon: "business", route: "/Hospital/hospitals" },
+  { label: "Doctors", icon: "medical", route: "/Home/(tabs)/home" }, // Fallback to home for now
+  { label: "Bookings", icon: "calendar", route: "/Booking/appointments" },
+  { label: "Favorites", icon: "heart", route: "/Home/(tabs)/favorites" },
+  { label: "Profile", icon: "person", route: "/Home/(tabs)/profile" },
 ];
 
 export default function BottomNav() {
   const pathname = usePathname();
 
   const isActive = (route: string) => {
-    return pathname.includes(route.split("/")[1]);
+    if (route === "/Home/(tabs)/home" && pathname === "/Home/(tabs)/home") return true;
+    if (route !== "/Home/(tabs)/home" && pathname.includes(route.split("/")[2])) return true;
+    return false;
   };
 
   return (
-    <View className="absolute bottom-0 left-0 right-0 bg-transparent px-4 pb-4">
+    <View className="absolute bottom-0 left-0 right-0 bg-transparent px-4 pb-6">
       <View
-        className="flex-row justify-around items-center bg-white py-2 px-4 rounded-3xl"
-        style={theme.shadowLarge}
+        className="flex-row justify-around items-center bg-white py-3 px-2 rounded-[24px] border border-slate-100"
+        style={{
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.05,
+          shadowRadius: 20,
+          elevation: 5,
+        }}
       >
         {navItems.map((item, index) => {
           const active = isActive(item.route);
           return (
             <TouchableOpacity
               key={index}
-              className="flex-1 items-center py-1"
+              className="flex-1 items-center justify-center"
               onPress={() => router.push(item.route as any)}
               activeOpacity={0.7}
             >
               {active ? (
-                <LinearGradient
-                  colors={theme.colors.gradientPrimary}
-                  className="w-11 h-11 rounded-full justify-center items-center"
-                >
-                  <Ionicons name={item.icon as any} size={22} color="#fff" />
-                </LinearGradient>
+                <View className="items-center">
+                  <LinearGradient
+                    colors={theme.colors.gradientPrimary}
+                    className="w-12 h-12 rounded-full justify-center items-center mb-1"
+                  >
+                    <Ionicons name={item.icon as any} size={22} color="#fff" />
+                  </LinearGradient>
+                  <View className="h-1 w-1 rounded-full bg-blue-500" />
+                </View>
               ) : (
-                <View className="w-11 h-11 rounded-full justify-center items-center">
-                  <Ionicons name={`${item.icon}-outline` as any} size={22} color={theme.colors.textSecondary} />
+                <View className="items-center py-2">
+                  <Ionicons name={`${item.icon}-outline` as any} size={24} color={theme.colors.textSecondary} />
+                  <Text className="text-[10px] font-medium text-slate-400 mt-1">{item.label}</Text>
                 </View>
               )}
-              <Text className={`text-[10px] font-semibold mt-0.5 ${active ? "text-blue-500" : "text-slate-500"}`}>
-                {item.label}
-              </Text>
             </TouchableOpacity>
           );
         })}

@@ -17,6 +17,7 @@ import {
   View,
   useWindowDimensions,
   ScrollView,
+  Modal,
 } from "react-native";
 import BottomNav from "../../ButtonNav/components";
 
@@ -41,6 +42,14 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filteredDoctors, setFilteredDoctors] = useState<any[]>([]);
+
+  // Advanced Filter State
+  const [filterVisible, setFilterVisible] = useState(false);
+  const [filterSpecialty, setFilterSpecialty] = useState("");
+  const [filterGender, setFilterGender] = useState("");
+  const [filterFee, setFilterFee] = useState<number | null>(null);
+  const [filterOnline, setFilterOnline] = useState(false);
+
   const { width } = useWindowDimensions();
   const defaultLogo = "https://cdn-icons-png.flaticon.com/512/3774/3774299.png";
   const userAvatar = "https://cdn-icons-png.flaticon.com/512/3135/3135715.png";
@@ -69,18 +78,45 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
-    if (search.trim() === "") {
-      setFilteredDoctors(doctors);
-    } else {
+    let result = doctors;
+
+    // 1. Text Search
+    if (search.trim() !== "") {
       const q = search.toLowerCase();
-      const result = doctors.filter((item: any) =>
+      result = result.filter((item: any) =>
         item.name?.toLowerCase().includes(q) ||
         item.department?.toLowerCase().includes(q) ||
-        item.hospital?.toLowerCase().includes(q)
+        item.hospital?.toLowerCase().includes(q) ||
+        item.place?.toLowerCase().includes(q)
       );
-      setFilteredDoctors(result);
     }
-  }, [search, doctors]);
+
+    // 2. Specialty Filter
+    if (filterSpecialty !== "") {
+      result = result.filter((item: any) => item.department?.toLowerCase() === filterSpecialty.toLowerCase());
+    }
+
+    // 3. Gender Filter
+    if (filterGender !== "") {
+      result = result.filter((item: any) => item.gender?.toLowerCase() === filterGender.toLowerCase());
+    }
+
+    // 4. Max Fee Filter
+    if (filterFee !== null) {
+      result = result.filter((item: any) => {
+        const fee = parseInt(item.fee);
+        if (isNaN(fee)) return true; // Keep doctors with no set fee or unparseable fee
+        return fee <= filterFee;
+      });
+    }
+
+    // 5. Online Availability
+    if (filterOnline) {
+      result = result.filter((item: any) => item.onlineAvailable === true || item.isOnline === true || item.status === 'active');
+    }
+
+    setFilteredDoctors(result);
+  }, [search, doctors, filterSpecialty, filterGender, filterFee, filterOnline]);
 
   const renderHeader = () => (
     <View className="bg-slate-50">
@@ -93,7 +129,7 @@ export default function HomeScreen() {
           />
           <View>
             <Text className="text-sm text-slate-500">Good Morning,</Text>
-            <Text className="text-lg font-bold text-slate-800">User Name</Text>
+            <Text className="text-lg font-bold text-slate-800">Shibli 👋</Text>
           </View>
         </View>
         <TouchableOpacity className="relative rounded-full bg-white p-2.5 shadow-sm border border-slate-100">
@@ -104,20 +140,32 @@ export default function HomeScreen() {
 
       {/* Search Section */}
       <View className="px-6 py-4">
-        <View className="flex-row items-center rounded-2xl bg-white px-4 py-3 shadow-sm border border-slate-100">
-          <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
-          <TextInput
-            className="flex-1 px-3 text-base text-slate-800"
-            placeholder="Search doctors, specialties..."
-            placeholderTextColor={theme.colors.textLight}
-            value={search}
-            onChangeText={setSearch}
-          />
-          {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch("")}>
-              <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          )}
+        <View className="flex-row items-center gap-3">
+          <View className="flex-1 flex-row items-center rounded-2xl bg-white px-4 py-3 shadow-sm border border-slate-100">
+            <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
+            <TextInput
+              className="flex-1 px-3 text-base text-slate-800"
+              placeholder="Search doctors, specialties..."
+              placeholderTextColor={theme.colors.textLight}
+              value={search}
+              onChangeText={setSearch}
+            />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => setSearch("")}>
+                <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TouchableOpacity
+            className="h-[52px] w-[52px] items-center justify-center rounded-2xl bg-white shadow-sm border border-slate-100 relative"
+            onPress={() => setFilterVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="options" size={24} color={theme.colors.primary} />
+            {(filterSpecialty !== "" || filterGender !== "" || filterFee !== null || filterOnline) && (
+              <View className="absolute top-3 right-3 h-2.5 w-2.5 rounded-full bg-red-500 border border-white" />
+            )}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -187,8 +235,43 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      {/* Health Information Section */}
+      <View className="px-6 py-2">
+        <View className="mb-4 flex-row items-center justify-between">
+          <Text className="text-lg font-bold text-slate-800">Health & Wellness</Text>
+          <TouchableOpacity>
+            <Text className="text-sm font-semibold text-blue-600">Articles</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
+          <TouchableOpacity className="mr-4 w-64 overflow-hidden rounded-2xl bg-white shadow-sm border border-slate-100" activeOpacity={0.8}>
+            <Image source={{ uri: "https://images.unsplash.com/photo-1505576399279-565b52d4ac71?w=500&auto=format&fit=crop&q=60" }} className="h-32 w-full bg-slate-200" />
+            <View className="p-4">
+              <Text className="mb-1 text-xs font-semibold text-blue-500">PREVENTIVE CARE</Text>
+              <Text className="text-sm font-bold text-slate-800" numberOfLines={2}>5 Simple Habits for a Healthy Heart</Text>
+            </View>
+          </TouchableOpacity>
+          
+          <TouchableOpacity className="mr-4 w-64 overflow-hidden rounded-2xl bg-white shadow-sm border border-slate-100" activeOpacity={0.8}>
+            <Image source={{ uri: "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?w=500&auto=format&fit=crop&q=60" }} className="h-32 w-full bg-slate-200" />
+            <View className="p-4">
+              <Text className="mb-1 text-xs font-semibold text-teal-500">NUTRITION</Text>
+              <Text className="text-sm font-bold text-slate-800" numberOfLines={2}>Superfoods to Boost Your Immunity</Text>
+            </View>
+          </TouchableOpacity>
+          
+          <TouchableOpacity className="mr-4 w-64 overflow-hidden rounded-2xl bg-white shadow-sm border border-slate-100" activeOpacity={0.8}>
+            <Image source={{ uri: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=500&auto=format&fit=crop&q=60" }} className="h-32 w-full bg-slate-200" />
+            <View className="p-4">
+              <Text className="mb-1 text-xs font-semibold text-purple-500">MENTAL HEALTH</Text>
+              <Text className="text-sm font-bold text-slate-800" numberOfLines={2}>Managing Stress in Daily Life</Text>
+            </View>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+
       {/* Available Doctors Header */}
-      <View className="mb-4 flex-row items-center justify-between px-6 pt-2">
+      <View className="mb-4 flex-row items-center justify-between px-6 pt-4">
         <Text className="text-lg font-bold text-slate-800">Available Doctors</Text>
         <TouchableOpacity>
           <Text className="text-sm font-semibold text-blue-600">See All</Text>
@@ -296,10 +379,107 @@ export default function HomeScreen() {
           <View className="flex-1 items-center justify-center px-10 py-12">
             <Ionicons name="search-outline" size={64} color={theme.colors.muted} />
             <Text className="mt-6 text-2xl font-semibold text-slate-800">No doctors found</Text>
-            <Text className="mt-2 text-center text-base text-slate-500">Try searching with different keywords or specialties</Text>
+            <Text className="mt-2 text-center text-base text-slate-500">Try adjusting your search or filters to find what you're looking for.</Text>
           </View>
         }
       />
+
+      {/* Advanced Filter Modal */}
+      <Modal visible={filterVisible} animationType="slide" transparent={true} onRequestClose={() => setFilterVisible(false)}>
+        <View className="flex-1 justify-end bg-slate-900/40">
+          <View className="bg-white rounded-t-[30px] p-6 max-h-[85%]">
+            <View className="flex-row items-center justify-between mb-6">
+              <Text className="text-xl font-bold text-slate-800">Filter Doctors</Text>
+              <TouchableOpacity onPress={() => setFilterVisible(false)} className="h-8 w-8 items-center justify-center rounded-full bg-slate-100">
+                <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} className="mb-4">
+              {/* Specialty */}
+              <Text className="text-sm font-bold text-slate-800 mb-3">Specialty</Text>
+              <View className="flex-row flex-wrap gap-2 mb-6">
+                {['Cardiologist', 'Neurologist', 'Dentist', 'Orthopedic', 'Pediatrician', 'General'].map(spec => (
+                  <TouchableOpacity
+                    key={spec}
+                    onPress={() => setFilterSpecialty(filterSpecialty === spec ? "" : spec)}
+                    className={`px-4 py-2 rounded-full border ${filterSpecialty === spec ? 'bg-blue-500 border-blue-500' : 'bg-white border-slate-200'}`}
+                  >
+                    <Text className={`text-sm ${filterSpecialty === spec ? 'text-white font-bold' : 'text-slate-600'}`}>{spec}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Gender */}
+              <Text className="text-sm font-bold text-slate-800 mb-3">Gender</Text>
+              <View className="flex-row gap-3 mb-6">
+                {['Male', 'Female'].map(gender => (
+                  <TouchableOpacity
+                    key={gender}
+                    onPress={() => setFilterGender(filterGender === gender ? "" : gender)}
+                    className={`flex-1 items-center py-3 rounded-xl border ${filterGender === gender ? 'bg-blue-50 border-blue-500' : 'bg-white border-slate-200'}`}
+                  >
+                    <Text className={`text-sm ${filterGender === gender ? 'text-blue-600 font-bold' : 'text-slate-600'}`}>{gender}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Max Consultation Fee */}
+              <Text className="text-sm font-bold text-slate-800 mb-3">Max Consultation Fee</Text>
+              <View className="flex-row flex-wrap gap-2 mb-6">
+                {[50, 100, 150, 200, 500].map(fee => (
+                  <TouchableOpacity
+                    key={fee}
+                    onPress={() => setFilterFee(filterFee === fee ? null : fee)}
+                    className={`px-4 py-2 rounded-full border ${filterFee === fee ? 'bg-blue-500 border-blue-500' : 'bg-white border-slate-200'}`}
+                  >
+                    <Text className={`text-sm ${filterFee === fee ? 'text-white font-bold' : 'text-slate-600'}`}>Up to ${fee}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Online Availability */}
+              <TouchableOpacity
+                className={`flex-row items-center justify-between p-4 rounded-2xl border mb-6 ${filterOnline ? 'bg-blue-50 border-blue-500' : 'bg-white border-slate-200'}`}
+                onPress={() => setFilterOnline(!filterOnline)}
+                activeOpacity={0.7}
+              >
+                <View className="flex-row items-center gap-3">
+                  <View className={`h-10 w-10 items-center justify-center rounded-full ${filterOnline ? 'bg-blue-100' : 'bg-slate-100'}`}>
+                    <Ionicons name="videocam-outline" size={20} color={filterOnline ? theme.colors.primary : theme.colors.textSecondary} />
+                  </View>
+                  <View>
+                    <Text className={`text-sm font-bold ${filterOnline ? 'text-blue-700' : 'text-slate-800'}`}>Online Consultation</Text>
+                    <Text className={`text-xs ${filterOnline ? 'text-blue-500' : 'text-slate-500'}`}>Show doctors available online</Text>
+                  </View>
+                </View>
+                <Ionicons name={filterOnline ? "checkmark-circle" : "ellipse-outline"} size={24} color={filterOnline ? theme.colors.primary : theme.colors.textLight} />
+              </TouchableOpacity>
+            </ScrollView>
+
+            {/* Action Buttons */}
+            <View className="flex-row gap-3 pt-2">
+              <TouchableOpacity
+                className="flex-1 py-4 items-center justify-center rounded-2xl bg-slate-100"
+                onPress={() => {
+                  setFilterSpecialty("");
+                  setFilterGender("");
+                  setFilterFee(null);
+                  setFilterOnline(false);
+                }}
+              >
+                <Text className="text-base font-bold text-slate-600">Reset</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                className="flex-1 py-4 items-center justify-center rounded-2xl bg-blue-500"
+                onPress={() => setFilterVisible(false)}
+              >
+                <Text className="text-base font-bold text-white">Apply Filters</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Floating AI Chat Button */}
       <TouchableOpacity
