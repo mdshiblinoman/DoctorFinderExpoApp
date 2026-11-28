@@ -1,30 +1,11 @@
-// AI Configuration
-// Google Gemini API Configuration
-// API Key from: https://aistudio.google.com/apikey
-
-import Constants from "expo-constants";
-
-// Read API key from Expo Constants (app.json extra field)
-const getApiKey = () => {
-    const key = Constants?.expoConfig?.extra?.GEMINI_API_KEY ||
-        Constants?.manifest?.extra?.GEMINI_API_KEY ||
-        process.env.GEMINI_API_KEY ||
-        "";
-
-    console.log("Gemini API Key loaded:", key ? "Yes (length: " + key.length + ")" : "No");
-    return key;
-};
-
-const API_KEY = getApiKey();
+const API_KEY = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY?.trim() ?? "";
+const MODEL = "google/gemini-3.8-flash";
 
 export const AI_CONFIG = {
-    GEMINI_API_KEY: API_KEY,
-    API_URL: "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent",
-    MODEL: "gemini-1.5-flash",
-    SITE_URL: "https://doctor-finder-app.com",
-    SITE_NAME: "Doctor Finder Medical Assistant",
+    OPENROUTER_API_KEY: API_KEY,
+    API_URL: "https://openrouter.ai/api/v1/chat/completions",
+    MODEL,
 
-    // System prompts
     MEDICAL_ASSISTANT_PROMPT: `You are a medical AI assistant that ONLY helps with medical questions and recommends which type of doctor to consult.
 
 Your role:
@@ -34,10 +15,10 @@ Your role:
 Important rules:
 - Keep responses VERY SHORT and concise (under 100 words)
 - Focus ONLY on doctor type recommendation
-- No detailed medical advice or diagnosis
+- Do not diagnose or prescribe medicine
 - Always remind to consult a real doctor
+- If symptoms suggest an emergency, tell the user to contact local emergency services immediately
 - If confused or non-medical: Say you only help with medical specialist recommendations`,
-    // Specialty mapping
     SPECIALTIES: [
         "General Physician",
         "Cardiologist",

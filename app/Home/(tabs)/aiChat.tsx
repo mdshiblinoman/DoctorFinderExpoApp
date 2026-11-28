@@ -63,81 +63,86 @@ export default function AIChatScreen() {
   }, [fadeAnim]);
 
   const generateAIResponse = async (userMessage: string) => {
-    console.log(
-      "API Key status:",
-      AI_CONFIG.GEMINI_API_KEY ? `Set (${AI_CONFIG.GEMINI_API_KEY.substring(0, 10)}...)` : "NOT SET"
-    );
-    console.log("API URL:", AI_CONFIG.API_URL);
-
-    if (!AI_CONFIG.GEMINI_API_KEY || AI_CONFIG.GEMINI_API_KEY.trim() === "") {
-      console.error("AI Error: GEMINI_API_KEY is not set in AI_CONFIG");
-      return "AI service not configured";
+    if (!AI_CONFIG.OPENROUTER_API_KEY) {
+      throw new Error("AI assistant isn't configured. Add EXPO_PUBLIC_OPENROUTER_API_KEY to your .env file and restart Expo.");
     }
 
-    try {
-      const conversationHistory = messages.slice(-6).map((msg) => ({
-        role: msg.sender === "user" ? "user" : "model",
-        parts: [{ text: msg.text }],
-      }));
-
-      const requestBody = {
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: AI_CONFIG.MEDICAL_ASSISTANT_PROMPT }],
-          },
-          {
-            role: "model",
-            parts: [
-              {
-                text: "I understand. I will act as a medical AI assistant that helps with symptom analysis and doctor recommendations.",
-              },
-            ],
-          },
-          ...conversationHistory,
-          {
-            role: "user",
-            parts: [{ text: userMessage }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 200,
-        },
-      };
-
-      const response = await fetch(`${AI_CONFIG.API_URL}?key=${AI_CONFIG.GEMINI_API_KEY}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(requestBody),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(`API request failed: ${response.status} - ${errorData?.error?.message || "Unknown error"}`);
-      }
-
-      const data = await response.json();
-      const aiText =
-        data.candidates?.[0]?.content?.parts?.[0]?.text ||
-        "I couldn't generate a response. Please try again.";
-      return aiText;
-    } catch (error: any) {
-      if (error.message?.includes("API key") || error.message?.includes("401") || error.message?.includes("403")) {
-        return "API key error: " + error.message;
-      }
-      return "Error: " + error.message + ". Please try again or consult a doctor directly.";
+    const history = messages.slice(1).slice(-8);
+    if (history[0]?.sender === "ai") {
+      history.shift();
     }
+
+    const requestBody = {
+      model: AI_CONFIG.MODEL,
+      messages: [
+        {
+          role: "system",
+          content: AI_CONFIG.MEDICAL_ASSISTANT_PROMPT,
+        },
+        ...history.map((message) => ({
+          role: message.sender === "user" ? "user" : "assistant",
+          content: message.text,
+        })),
+        {
+          role: "user",
+          content: userMessage,
+        },
+      ],
+      temperature: 0.4,
+      max_tokens: 256,
+    };
+
+    const response = await fetch(AI_CONFIG.API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${AI_CONFIG.OPENROUTER_API_KEY}`,
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("OpenRouter rejected the API key. Check that the key is valid and enabled.");
+      }
+      if (response.status === 402) {
+        throw new Error("The OpenRouter account has insufficient credits. Add credits and try again.");
+      }
+      if (response.status === 429) {
+        throw new Error("The AI assistant is busy right now. Please try again in a moment.");
+      }
+      if (response.status === 400 || response.status === 404) {
+        throw new Error("OpenRouter could not use the configured model. Check the model configuration and try again.");
+      }
+      throw new Error("Couldn't reach the AI assistant. Please check your connection and try again.");
+    }
+
+    const data = (await response.json()) as {
+      choices?: {
+        message?: {
+          content?: string | { text?: string }[] | null;
+        };
+      }[];
+    };
+    const content = data.choices?.[0]?.message?.content;
+    const aiText = typeof content === "string"
+      ? content.trim()
+      : content?.map((part) => part.text ?? "").join("").trim();
+
+    if (!aiText) {
+      throw new Error("The AI assistant couldn't generate a response. Please try rephrasing your message.");
+    }
+
+    return aiText;
   };
 
   const handleSend = async () => {
-    if (inputText.trim() === "") return;
+    const text = inputText.trim();
+    if (text === "" || loading) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
-      text: inputText.trim(),
+      text,
       sender: "user",
       timestamp: new Date(),
     };
@@ -146,17 +151,33 @@ export default function AIChatScreen() {
     setInputText("");
     setLoading(true);
 
-    const aiResponseText = await generateAIResponse(userMessage.text);
-
-    const aiMessage: Message = {
-      id: (Date.now() + 1).toString(),
-      text: aiResponseText,
-      sender: "ai",
-      timestamp: new Date(),
-    };
-
-    setMessages((prev) => [...prev, aiMessage]);
-    setLoading(false);
+    try {
+      const aiResponseText = await generateAIResponse(userMessage.text);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          text: aiResponseText,
+          sender: "ai",
+          timestamp: new Date(),
+        },
+      ]);
+    } catch (error) {
+      const errorMessage = error instanceof Error
+        ? error.message
+        : "Couldn't reach the AI assistant. Please try again.";
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          text: errorMessage,
+          sender: "ai",
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const clearChat = () => {
